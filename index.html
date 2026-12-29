@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#080d12" />
+  <meta name="description" content="Interactive Sienar Fleet Systems TIE/ln starfighter inspection and flight simulation." />
+  <title>TIE/ln // Imperial Technical Archive</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="viewport" aria-label="Interactive 3D TIE/ln fighter" tabindex="0"></canvas>
+    <div class="vignette"></div>
+    <div id="damage"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <svg class="insignia" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-width="3"/>
+          <circle cx="32" cy="32" r="10" fill="none" stroke="currentColor" stroke-width="3"/>
+          <g stroke="currentColor" stroke-width="4">
+            <path d="M32 3v19M32 42v19M3 32h19M42 32h19M11 11l14 14M39 39l14 14M53 11L39 25M25 39L11 53"/>
+          </g>
+        </svg>
+        <div>
+          <div class="eyebrow">GALACTIC EMPIRE <span>/</span> SIENAR FLEET SYSTEMS</div>
+          <h1>TIE<span>/</span>ln <small>SPACE SUPERIORITY STARFIGHTER</small></h1>
+        </div>
+      </div>
+      <nav class="mode-switch" aria-label="Simulation mode">
+        <button id="mode-hangar" class="active" aria-pressed="true"><span class="dot"></span>Hangar Inspection</button>
+        <button id="mode-space" aria-pressed="false">Deploy to Space <span aria-hidden="true">↗</span></button>
+      </nav>
+      <div class="top-actions">
+        <button id="audio" class="icon-button" aria-pressed="true" title="Toggle audio (M)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sound-wave" d="M16 8c3 2 3 6 0 8M19 5c5 4 5 10 0 14"/></svg>
+          <span>Audio on</span>
+        </button>
+        <button id="help" class="icon-button square" title="Controls" aria-label="Show controls">?</button>
+      </div>
+    </header>
+
+    <div id="labels" class="labels"></div>
+    <div id="markers" class="markers"></div>
+
+    <aside id="parts-panel" class="panel parts-panel hangar-only">
+      <div class="panel-heading">
+        <div><div class="eyebrow">AIRFRAME REGISTRY</div><h2>Assemblies</h2></div>
+        <span class="counter" id="attached-count">09 / 09</span>
+      </div>
+      <div id="parts-list" class="parts-list"></div>
+      <div class="panel-foot">
+        <label class="switch-row"><span>Direct detach mode</span><input type="checkbox" id="direct-detach" /><i></i></label>
+        <p id="selection-hint">Click a component to inspect it. Double-click to detach or reattach.</p>
+      </div>
+    </aside>
+
+    <aside id="info-panel" class="panel info-panel hangar-only">
+      <nav class="tabs" role="tablist" aria-label="Technical archive">
+        <button role="tab" data-tab="specs" class="active" aria-selected="true">Specs</button>
+        <button role="tab" data-tab="history" aria-selected="false">History</button>
+        <button role="tab" data-tab="inspector" aria-selected="false">Inspector</button>
+      </nav>
+      <div class="info-scroll">
+        <section id="tab-specs" class="tab-content">
+          <div class="eyebrow accent">TECHNICAL SPECIFICATION</div>
+          <h2 class="doc-title">TIE/ln Fighter</h2>
+          <p class="lead">A fast, lightweight Imperial starfighter built for mass deployment. Every unnecessary system was removed to maximize speed and maneuverability.</p>
+          <div class="spec-grid">
+            <div class="spec"><span>Top speed</span><strong>100 <small>MGLT</small></strong><p>1,200 km/h atmospheric</p></div>
+            <div class="spec"><span>Shield / defense</span><strong>0 <small>SHIELDS</small></strong><p>Titanium alloy hull only</p></div>
+          </div>
+          <dl class="specs">
+            <div><dt>Power rating</dt><dd>SFS I-a2b solar ionization reactor</dd></div>
+            <div><dt>Shield / defense rating</dt><dd>0 — no deflector shields; titanium alloy hull only</dd></div>
+            <div><dt>Top speed / velocity</dt><dd>1,200 km/h atmospheric / 100 MGLT</dd></div>
+            <div><dt>Fuel rating</dt><dd>~2 days consumables / pressurized ionized fuel</dd></div>
+            <div><dt>Crew / capacity</dt><dd>1 pilot; no life support — requires flight suit</dd></div>
+            <div><dt>Propulsion</dt><dd>SFS P-s4 twin ion engines</dd></div>
+            <div><dt>Armament</dt><dd>2 × SFS L-s1 laser cannons</dd></div>
+            <div><dt>Avionics</dt><dd>T-s8 targeting computer / N-s6 Navcon</dd></div>
+            <div><dt>Hyperdrive</dt><dd>None — carrier dependent</dd></div>
+          </dl>
+          <div class="live-display">
+            <div class="subheading"><span>LIVE COCKPIT FEED</span><span id="feed-status">ONLINE</span></div>
+            <canvas id="screen-mirror" width="1024" height="512"></canvas>
+          </div>
+        </section>
+
+        <section id="tab-history" class="tab-content hidden">
+          <div class="eyebrow accent">IMPERIAL ENGINEERING ARCHIVE</div>
+          <h2 class="doc-title">History &amp; Engineering</h2>
+          <p class="lead">Designed to turn the Empire’s industrial strength into overwhelming aerospace superiority.</p>
+          <div class="timeline">
+            <article>
+              <div class="eyebrow">01 / ORIGINS</div>
+              <h3>Raith Sienar</h3>
+              <p><strong>Raith Sienar</strong> and <strong>Sienar Fleet Systems</strong> developed the TIE fighter for the Galactic Empire. Sienar’s company had evolved from Republic Sienar Systems, carrying its starfighter expertise into the Imperial era.</p>
+            </article>
+            <article>
+              <div class="eyebrow">02 / DESIGN LINEAGE</div>
+              <h3>Republic interceptors</h3>
+              <p>The design drew on Republic-era craft, including the <strong>Alpha-3 Nimbus-class V-wing</strong> and the <strong>Eta-2 Actis</strong> interceptor. Their emphasis on speed, agility, and minimal mass carried forward into the TIE series.</p>
+            </article>
+            <article>
+              <div class="eyebrow">03 / MILITARY DOCTRINE</div>
+              <h3>The Tarkin Doctrine</h3>
+              <p>Built around the Imperial <strong>Tarkin Doctrine</strong>, the TIE/ln relied on overwhelming numbers and speed rather than individual survivability. Removing shields, life support, and a hyperdrive reduced cost and weight. The terrifying <strong>twin-ion screech</strong> added psychological terror to every attack.</p>
+            </article>
+            <article>
+              <div class="eyebrow">04 / FLEET OPERATIONS</div>
+              <h3>Carrier-based wings</h3>
+              <p>TIE fighters launched from Imperial Star Destroyers and battle stations, which transported, refueled, and repaired them. Their dependence on a host vessel made them short-range defenders and swarm attackers. Later variants included the TIE Interceptor, TIE Bomber, and TIE Advanced.</p>
+            </article>
+          </div>
+          <div class="archive-note">Component descriptions summarize established Star Wars lore. Where individual manufacturing sites are not specified in canon, acquisition details describe the broader Imperial supply chain.</div>
+        </section>
+
+        <section id="tab-inspector" class="tab-content hidden">
+          <div class="inspector-top"><div class="eyebrow accent" id="inspect-code">COMPONENT</div><span id="inspect-status" class="status">ATTACHED</span></div>
+          <h2 class="doc-title" id="inspect-title">Select an assembly</h2>
+          <p class="lead" id="inspect-summary"></p>
+          <div class="inspect-actions">
+            <button id="inspect-detach" class="button primary">Detach</button>
+            <button id="inspect-test" class="button">Test Action</button>
+          </div>
+          <button id="inspect-isolate" class="button full">Isolate &amp; Inspect</button>
+          <div class="detail"><div class="detail-label"><span>01</span> What it's made of</div><p id="inspect-materials"></p></div>
+          <div class="detail"><div class="detail-label"><span>02</span> What it does for the TIE/ln</div><p id="inspect-function"></p></div>
+          <div class="detail"><div class="detail-label"><span>03</span> Where it is acquired / manufactured</div><p id="inspect-origin"></p></div>
+          <div class="live-display hidden" id="inspect-feed"><div class="subheading"><span>LIVE COCKPIT FEED</span><span>T-S8 / N-S6</span></div><canvas id="screen-mirror-2" width="1024" height="512"></canvas></div>
+        </section>
+      </div>
+    </aside>
+
+    <div id="hangar-caption" class="hangar-caption hangar-only">
+      <div class="eyebrow"><span class="live-dot"></span><span id="view-label">MAINTENANCE BAY 07</span></div>
+      <div class="caption-title" id="caption-title">TIE/ln <span>Line starfighter</span></div>
+      <div class="caption-meta"><span id="power-status">ALL SYSTEMS NOMINAL</span><span class="separator">|</span><span>SCALE MODEL // 9 ASSEMBLIES</span></div>
+    </div>
+
+    <div id="flight-hud" class="hidden">
+      <div class="flight-top panel">
+        <div><span>SCORE</span><strong id="score">0000</strong></div>
+        <div><span>DRONES</span><strong id="kills">0</strong></div>
+        <div><span>WAVE</span><strong id="wave">01</strong></div>
+      </div>
+      <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
+      <div class="flight-mission panel">
+        <div class="eyebrow accent">COMBAT TRAINING // OUTER PATROL</div>
+        <p>Destroy target drones and avoid asteroids.</p>
+        <div class="flight-keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows</span> Pitch &amp; yaw</div>
+        <div class="flight-keys"><span><kbd>Q</kbd><kbd>E</kbd></span> Roll</div>
+        <div class="flight-keys"><span><kbd>SHIFT</kbd></span> Boost</div>
+        <div class="flight-keys"><span><kbd>SPACE</kbd></span> Fire lasers</div>
+      </div>
+      <div class="flight-bottom panel">
+        <div class="flight-stat"><span>VELOCITY</span><strong><b id="speed">0</b><small>MGLT</small></strong><div class="meter"><i id="speed-bar"></i></div></div>
+        <div class="flight-stat"><span>REACTOR</span><strong><b id="flight-reactor">100</b><small>%</small></strong><div class="meter"><i id="reactor-bar"></i></div></div>
+        <div class="flight-stat"><span>HULL</span><strong><b id="flight-hull">100</b><small>%</small></strong><div class="meter hull"><i id="hull-bar"></i></div></div>
+        <div class="flight-stat"><span>BOOST</span><strong id="boost-label">READY</strong><div class="meter"><i id="boost-bar"></i></div></div>
+      </div>
+      <div class="flight-actions">
+        <button id="space-fire" class="button primary">Test Fire</button>
+        <button id="space-sync" class="button">Alternating</button>
+        <button id="space-restart" class="button">Restart</button>
+      </div>
+      <div class="touch-controls" id="touch-controls">
+        <div class="dpad">
+          <button data-key="KeyW" class="up" aria-label="Pitch up">▲</button>
+          <button data-key="KeyA" class="left" aria-label="Yaw left">◀</button>
+          <button data-key="KeyS" class="down" aria-label="Pitch down">▼</button>
+          <button data-key="KeyD" class="right" aria-label="Yaw right">▶</button>
+        </div>
+        <div class="touch-right">
+          <button data-key="ShiftLeft">BOOST</button>
+          <button data-key="Space">FIRE</button>
+        </div>
+      </div>
+      <div id="game-over" class="game-over panel hidden">
+        <div class="eyebrow accent">FLIGHT TERMINATED</div>
+        <h2>Hull integrity lost</h2>
+        <p id="final-score"></p>
+        <button id="retry" class="button primary">Redeploy</button>
+        <button id="gameover-hangar" class="button">Return to Hangar</button>
+      </div>
+    </div>
+
+    <section id="hangar-controls" class="panel controls hangar-only">
+      <div class="control-main">
+        <div class="slider-control">
+          <label for="explode"><span>EXPLODED VIEW</span><output id="explode-value">0%</output></label>
+          <input id="explode" type="range" min="0" max="100" value="0" step="1" />
+          <div class="range-labels"><span>ASSEMBLED</span><span>FULL SEPARATION</span></div>
+        </div>
+        <div class="control-divider"></div>
+        <div class="slider-control">
+          <label for="throttle"><span>ENGINE THROTTLE</span><output id="throttle-value">25%</output></label>
+          <input id="throttle" type="range" min="0" max="100" value="25" step="1" />
+          <div class="range-labels"><span>IDLE</span><span>MAXIMUM</span></div>
+        </div>
+        <div class="control-divider"></div>
+        <div class="control-buttons">
+          <button id="test-fire" class="button primary">Test Fire <kbd>SPACE</kbd></button>
+          <button id="fire-mode" class="button" title="Switch between alternating and synchronized fire">Alternating</button>
+          <button id="rebuild" class="button">Rebuild All</button>
+        </div>
+      </div>
+      <div class="control-secondary">
+        <div class="view-buttons">
+          <span class="eyebrow">CAMERA</span>
+          <button data-view="front">Front</button>
+          <button data-view="rear">Rear</button>
+          <button data-view="side">Side</button>
+          <button data-view="top">Top</button>
+          <button id="reset-camera">Reset</button>
+        </div>
+        <div class="view-buttons">
+          <button id="auto-rotate" aria-pressed="false">Auto rotate</button>
+          <button id="toggle-labels" aria-pressed="true">Labels</button>
+          <button id="hangar-boost" aria-pressed="false">Boost test</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="mobile-tabs" class="mobile-tabs hangar-only">
+      <button id="mobile-parts" class="button">Assemblies</button>
+      <button id="mobile-info" class="button">Archive</button>
+    </div>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="tooltip" class="hidden"></div>
+
+    <dialog id="help-dialog">
+      <div class="eyebrow accent">PILOT HANDBOOK</div>
+      <h2>Controls</h2>
+      <div class="help-grid">
+        <h3>Hangar Inspection</h3>
+        <p><b>Left drag</b> Orbit camera<br><b>Right drag</b> Pan camera<br><b>Scroll / pinch</b> Zoom<br><b>Click</b> Select an assembly<br><b>Double-click</b> Detach / reattach<br><b>I</b> Isolate selected assembly<br><b>R</b> Rebuild all<br><b>Esc</b> Clear selection / isolation</p>
+        <h3>Space Deployment</h3>
+        <p><b>W / S · ↑ / ↓</b> Pitch up / down<br><b>A / D · ← / →</b> Yaw left / right<br><b>Q / E</b> Roll left / right<br><b>Shift</b> Boost<br><b>Space</b> Fire laser cannons<br><b>M</b> Toggle audio</p>
+      </div>
+      <p class="help-note">Detaching the reactor or fuel cells cuts power to dependent systems. Reattach them to restore power. The T-s8 provides limited targeting assistance in flight.</p>
+      <form method="dialog"><button class="button primary">Close</button></form>
+    </dialog>
+
+    <div id="loading">
+      <div class="loading-inner">
+        <div class="eyebrow accent">SIENAR FLEET SYSTEMS</div>
+        <div class="loading-title">TIE/ln</div>
+        <div class="loading-bar"><i id="loading-bar"></i></div>
+        <div id="loading-text">Initializing technical archive…</div>
+        <button id="retry-load" class="button hidden">Retry</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
