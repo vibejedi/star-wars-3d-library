@@ -199,6 +199,9 @@ export class Fighter {
             m.name = src.name;
             // Preserve baked 2K Ambient Occlusion and tune studio HDRI reflection response for clearcoat & bare metal
             if (m.aoMap) m.aoMapIntensity = 1.0;
+            for (const tex of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap]) {
+              if (tex) tex.anisotropy = 8;
+            }
             if (!(EMISSIVE_NAMES as readonly string[]).includes(src.name)) {
               m.envMapIntensity = 1.08;
             }
