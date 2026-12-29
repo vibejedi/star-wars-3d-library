@@ -3,10 +3,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import './style.css';
 import { PARTS, PART_MAP, type PartId } from './data';
 import { Fighter, type DriveState } from './fighter';
@@ -43,49 +45,61 @@ async function start() {
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.95;
+  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMappingExposure = 1.04;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  const hangarColor = new THREE.Color(0x0b1117);
+  const hangarColor = new THREE.Color(0x080d13);
   const spaceColor = new THREE.Color(0x010309);
   scene.background = hangarColor.clone();
-  scene.fog = new THREE.Fog(0x0b1117, 25, 68);
+  scene.fog = new THREE.Fog(0x080d13, 25, 68);
 
   const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 1800);
   camera.position.set(12.5, 5.4, 16.5);
 
+  // Studio HDRI reflections via RGBELoader + PMREM (keeps dark hangar background!)
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  const env = pmrem.fromScene(room, 0.04);
-  scene.environment = env.texture;
-  scene.environmentIntensity = 0.48;
-  room.dispose();
+  pmrem.compileEquirectangularShader();
+  try {
+    const hdrTex = await new RGBELoader().loadAsync(baseUrl + 'env/studio_small_09_2k.hdr');
+    hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+    const envRT = pmrem.fromEquirectangular(hdrTex);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.86;
+    hdrTex.dispose();
+  } catch {
+    const room = new RoomEnvironment();
+    scene.environment = pmrem.fromScene(room, 0.04).texture;
+    scene.environmentIntensity = 0.55;
+    room.dispose();
+  }
   pmrem.dispose();
 
-  const hemi = new THREE.HemisphereLight(0xb8d4eb, 0x17191d, 0.65);
+  // Studio Three-Point Lighting: warm overhead key (soft shadows), cool fill, crisp silhouette rim
+  const hemi = new THREE.HemisphereLight(0xaecce6, 0x10141a, 0.42);
   scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xfff1df, 2.25);
-  key.position.set(8, 12, 10);
+  const key = new THREE.DirectionalLight(0xfff2e2, 2.55);
+  key.position.set(8.5, 13.0, 9.5);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
+  key.shadow.radius = 4;
   key.shadow.camera.left = -12;
   key.shadow.camera.right = 12;
   key.shadow.camera.top = 12;
   key.shadow.camera.bottom = -12;
   key.shadow.camera.near = 1;
   key.shadow.camera.far = 50;
-  key.shadow.bias = -0.0004;
+  key.shadow.bias = -0.00035;
   key.shadow.normalBias = 0.025;
   scene.add(key, key.target);
-  const rim = new THREE.DirectionalLight(0x79b9ff, 1.25);
-  rim.position.set(-10, 9, -11);
+  const rim = new THREE.DirectionalLight(0x74b8ff, 1.85);
+  rim.position.set(-10.5, 9.5, -11.5);
   scene.add(rim);
-  const fill = new THREE.DirectionalLight(0xc4d5e5, 0.85);
-  fill.position.set(-9, 1, 8);
+  const fill = new THREE.DirectionalLight(0x9fc0e4, 0.72);
+  fill.position.set(-9.5, 1.5, 8.5);
   scene.add(fill);
 
   const hangar = createHangar();
@@ -107,9 +121,11 @@ async function start() {
   });
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.32, 0.3, 1.2);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.30, 1.18);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  const smaa = new SMAAPass();
+  composer.addPass(smaa);
 
   const draco = new DRACOLoader();
   draco.setDecoderPath(baseUrl + 'draco/');
@@ -117,8 +133,8 @@ async function start() {
   const loader = new GLTFLoader();
   loader.setDRACOLoader(draco);
 
-  const gltf = await loader.loadAsync(baseUrl + 'models/tie_fighter_detachable_v3.glb', e => {
-    const progress = e.total ? e.loaded / e.total : e.loaded / 19599820;
+  const gltf = await loader.loadAsync(baseUrl + 'models/tie_fighter_detachable_v4.glb', e => {
+    const progress = e.total ? e.loaded / e.total : e.loaded / 15413660;
     const pct = Math.round(clamp(progress) * 100);
     $('loading-bar').style.width = pct + '%';
     $('loading-text').textContent = pct < 100 ? `Loading TIE/ln assemblies… ${pct}%` : 'Decoding starfighter geometry…';
@@ -129,6 +145,7 @@ async function start() {
   let mode: 'hangar' | 'space' = 'hangar';
   let tab = 'specs';
   let labelsVisible = true;
+  let highQuality = true;
   let hangarBoost = false;
   let boostEnergy = 1;
   let boostExhausted = false;
@@ -393,6 +410,23 @@ async function start() {
   });
   $('auto-rotate').addEventListener('click', () => { controls.autoRotate = !controls.autoRotate; syncUI(); });
   $('toggle-labels').addEventListener('click', () => { labelsVisible = !labelsVisible; syncUI(); });
+  $('quality').addEventListener('click', () => {
+    highQuality = !highQuality;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, highQuality ? 2 : 1.25));
+    smaa.enabled = highQuality;
+    bloom.enabled = true;
+    const smSize = highQuality ? 2048 : 1024;
+    if (key.shadow.mapSize.x !== smSize) {
+      key.shadow.mapSize.set(smSize, smSize);
+      key.shadow.map?.dispose();
+      key.shadow.map = null;
+    }
+    const qBtn = $('quality');
+    qBtn.setAttribute('aria-pressed', String(highQuality));
+    qBtn.querySelector('span')!.textContent = highQuality ? 'Quality: High' : 'Quality: Perf';
+    resize();
+    toast(highQuality ? 'High quality (HDRI + SMAA + Volumetrics)' : 'Performance mode (60 fps laptop preset)');
+  });
   $('hangar-boost').addEventListener('click', () => { hangarBoost = !hangarBoost; syncUI(); });
 
   const direct = $<HTMLInputElement>('direct-detach');
@@ -767,6 +801,7 @@ async function start() {
       fighter.updateBolts(dt);
       // Very subtle suspension motion keeps the suspended fighter alive.
       fighter.root.position.y = Math.sin(time * 0.85) * 0.035;
+      hangar.userData.updateAtmosphere?.(time, highQuality);
     }
 
     if (!paused || mode === 'hangar') fighter.update(dt, drive);

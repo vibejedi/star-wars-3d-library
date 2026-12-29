@@ -197,6 +197,11 @@ export class Fighter {
           if (!m) {
             m = src.clone();
             m.name = src.name;
+            // Preserve baked 2K Ambient Occlusion and tune studio HDRI reflection response for clearcoat & bare metal
+            if (m.aoMap) m.aoMapIntensity = 1.0;
+            if (!(EMISSIVE_NAMES as readonly string[]).includes(src.name)) {
+              m.envMapIntensity = 1.08;
+            }
             clones.set(key, m);
             this.patchMaterial(m, info.id, uniforms);
             if ((EMISSIVE_NAMES as readonly string[]).includes(src.name)) {
