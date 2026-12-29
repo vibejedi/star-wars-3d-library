@@ -133,8 +133,8 @@ async function start() {
   const loader = new GLTFLoader();
   loader.setDRACOLoader(draco);
 
-  const gltf = await loader.loadAsync(baseUrl + 'models/tie_fighter_detachable_v5.glb', e => {
-    const progress = e.total ? e.loaded / e.total : e.loaded / 19184888;
+  const gltf = await loader.loadAsync(baseUrl + 'models/tie_fighter_detachable_v6.glb', e => {
+    const progress = e.total ? e.loaded / e.total : e.loaded / 18979992;
     const pct = Math.round(clamp(progress) * 100);
     $('loading-bar').style.width = pct + '%';
     $('loading-text').textContent = pct < 100 ? `Loading TIE/ln assemblies… ${pct}%` : 'Decoding starfighter geometry…';
