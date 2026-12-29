@@ -117,7 +117,7 @@ async function start() {
   const loader = new GLTFLoader();
   loader.setDRACOLoader(draco);
 
-  const gltf = await loader.loadAsync(baseUrl + 'models/tie_fighter_detachable_v2.glb', e => {
+  const gltf = await loader.loadAsync(baseUrl + 'models/tie_fighter_detachable_v3.glb', e => {
     const progress = e.total ? e.loaded / e.total : e.loaded / 19599820;
     const pct = Math.round(clamp(progress) * 100);
     $('loading-bar').style.width = pct + '%';
